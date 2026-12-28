@@ -131,6 +131,25 @@ Drop the included templates straight into your Next.js repository:
 
 ---
 
+## Adapting for Supabase
+
+Roughly **80% of these guardrails apply directly to Supabase + Vercel** — everything covering Vercel Edge CDN/ISR TTL floors, `Vercel-CDN-Cache-Control`, WAF rules, `ignoreCommand`, analytics beacon guards, explicit SQL projections, `Promise.all` parallelization, and static Vitest architecture tests works identically.
+
+Adjust only the database-specific edges:
+
+| Area | Neon Postgres | Supabase Postgres |
+| --- | --- | --- |
+| **Primary Free-Tier Limit** | CU-hours & active time (scale-to-zero) + egress | **Egress**, **MAU**, **DB size**, and **7-day inactivity auto-pause** |
+| **Wake / Cron Strategy** | Consolidate crons into few shared windows so compute sleeps | Keep **1 lightweight scheduled ping** (well under once/day) if you want to avoid 7-day auto-pause; still avoid `*/15` polling |
+| **Quota / Overload Signals** | `SQLSTATE 53000`, HTTP `402` | HTTP `429` / `544`, `57014` (`statement_timeout`), connection/pool exhaustion |
+| **Pooler Connection** | `-pooler` hostname on `:6543` (`sslmode=verify-full`) | **Supavisor transaction pooler** on `:6543` (disable prepared statements if required by your ORM) |
+| **Middleware Trap** | Any Prisma/Drizzle query in middleware | Calling `supabase.auth.getUser()` or `getSession()` on static assets, health pings, and public routes that don't need auth |
+| **Storage Egress** | External blob/CDN | Never proxy **Supabase Storage** files through Next.js API routes (causes double egress + Fluid CPU billing); serve signed/public CDN URLs directly |
+
+Pair this playbook with Supabase's official Postgres best-practice skills when auditing RLS policies, indexes, and Supavisor tuning.
+
+---
+
 ## Frequently Asked Questions
 
 **Should I set `images: { unoptimized: true }`?**
