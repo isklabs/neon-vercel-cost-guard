@@ -1,10 +1,10 @@
 # Neon + Vercel Cost Guard
 
-> **Preventive AI agent skill & production engineering playbook** to stop Neon Postgres quota exhaustion (`SQLSTATE 53000` / `HTTP 402`) and runaway Vercel billing (Fluid CPU, ISR Writes, Fast Origin Transfer, Build CPU, Function Storage, Observability Events) **before** code hits production.
+> **Preventive AI agent skill & production engineering playbook** to stop Neon Postgres quota exhaustion (`SQLSTATE 53000` / `HTTP 402`), Supabase egress/overload spikes, and runaway Vercel billing (Fluid CPU, ISR Writes, Fast Origin Transfer, Build CPU, Function Storage, Observability Events) **before** code hits production. **Works for both Neon + Vercel and Supabase + Vercel** (see [Adapting for Supabase](#adapting-for-supabase)).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Stack: Next.js + Neon + Vercel](https://img.shields.io/badge/Stack-Next.js%20%7C%20Neon%20%7C%20Vercel-000000.svg)](https://vercel.com)
-[![Agent Skill: SKILL.md](https://img.shields.io/badge/Agent%20Skill-SKILL.md-blue.svg)](./skills/neon-vercel-cost-guard/SKILL.md)
+[![Stack: Next.js + Neon / Supabase + Vercel](https://img.shields.io/badge/Stack-Next.js%20%7C%20Neon%20%2F%20Supabase%20%7C%20Vercel-000000.svg)](https://vercel.com)
+[![Agent Skill: SKILL.md v1.1.0](https://img.shields.io/badge/Agent%20Skill-SKILL.md%20v1.1.0-blue.svg)](./skills/neon-vercel-cost-guard/SKILL.md)
 
 ---
 
@@ -158,8 +158,8 @@ Only if your images are already resized and compressed (e.g., WebP/AVIF in Verce
 **Why not put the quota circuit breaker on `/api/health`?**
 Because `/api/health` is your DB liveness probe — it needs to keep checking `SELECT 1` so monitoring detects recovery immediately when quota resets or you upgrade. Point frequent external uptime polls to `/api/health/ping` (DB-free) instead.
 
-**Does this work with Drizzle / Prisma / `@neondatabase/serverless`?**
-Yes. The principles are ORM-agnostic; the circuit breaker in `examples/db-quota.ts` has zero dependencies and works with Prisma, Drizzle, Kysely, or raw `pg`.
+**Does this work with Supabase, Drizzle, Prisma, or `@neondatabase/serverless`?**
+Yes. All Vercel, caching, WAF, beacon, projection, and CI test rules apply directly to **Supabase + Vercel** — see [Adapting for Supabase](#adapting-for-supabase) above (and `SKILL.md` v1.1.0). The principles are ORM-agnostic; the circuit breaker in `examples/db-quota.ts` has zero dependencies and works with Prisma, Drizzle, Kysely, or raw `pg`.
 
 ---
 

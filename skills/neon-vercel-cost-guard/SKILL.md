@@ -1,21 +1,22 @@
 ---
 name: neon-vercel-cost-guard
 description: >-
-  Prevent Neon Postgres quota exhaustion (CU-hours, egress) and runaway Vercel
-  billing (Build CPU, Function Storage, ISR Writes, Fast Origin Transfer, Fluid
-  CPU/Memory, Observability Events) when designing or editing Next.js App Router
-  apps using Neon and Vercel. Use before implementing middleware, caching/ISR,
-  cron jobs, analytics beacons, media proxies, telemetry, or database queries.
+  Prevent Neon or Supabase Postgres quota exhaustion (CU-hours, egress, MAU,
+  auto-pause) and runaway Vercel billing (Build CPU, Function Storage, ISR
+  Writes, Fast Origin Transfer, Fluid CPU/Memory, Observability Events) when
+  designing or editing Next.js App Router apps on Vercel. Use before
+  implementing middleware, caching/ISR, cron jobs, analytics beacons, media
+  proxies, telemetry, or database queries.
 license: MIT
 metadata:
   author: ISKLabs
-  version: "1.0.0"
+  version: "1.1.0"
   repository: https://github.com/isklabs/neon-vercel-cost-guard
 ---
 
-# Neon + Vercel Cost Guard
+# Neon + Vercel Cost Guard (Also Works for Supabase)
 
-Apply these rules **before** writing code that touches Postgres (Neon), caching/ISR, middleware, crons, analytics, media proxies, telemetry, or Vercel deployment config.
+Apply these rules **before** writing code that touches serverless Postgres (Neon or Supabase), caching/ISR, middleware, crons, analytics, media proxies, telemetry, or Vercel deployment config.
 
 ## 1. Keep Neon Asleep (Scale-to-Zero) & Cut Egress
 
@@ -71,9 +72,19 @@ Apply these rules **before** writing code that touches Postgres (Neon), caching/
     `case "$VERCEL_GIT_COMMIT_REF" in dependabot/*) exit 0;; esac; ...`
   - Set tight **Deployment Retention** at Team level (e.g., `1 day` preview/prod/canceled/errored, keep `10`) to curb Function Storage costs across every project.
 
-## 3. Pre-Implementation Checklist
+## 3. Adapting for Supabase Postgres
 
-Before finishing any change to a Neon + Vercel app, verify:
+Roughly 80% of the rules above (Vercel ISR/CDN TTL floors, `Vercel-CDN-Cache-Control`, WAF, `ignoreCommand`, analytics beacon guards, explicit SQL projections, `Promise.all`, and Vitest static tests) apply identically to **Supabase + Vercel**. Adjust only these database-specific rules:
+
+- **Free-tier limits & wake strategy:** Supabase limits **egress**, **MAU**, **DB size**, and applies a **7-day inactivity auto-pause** (not CU-hours). Still avoid `*/15` polling, but keep **1 lightweight scheduled ping** (well under once/day) if you want to prevent 7-day auto-pause.
+- **Quota / overload signals:** Trigger the shared read-side circuit breaker on HTTP `429` / `544`, `57014` (`statement_timeout`), and pool exhaustion — not only `53000` / `402`.
+- **Pooler connection:** Use the **Supavisor transaction pooler** on `:6543` (disable prepared statements if required by your ORM).
+- **Middleware auth trap:** Do not call `supabase.auth.getUser()` or `getSession()` in middleware on static assets, health pings, or public routes that do not require auth.
+- **Storage double egress:** Never proxy **Supabase Storage** files through Next.js API routes (causes double egress + Fluid CPU billing); serve signed or public CDN URLs directly.
+
+## 4. Pre-Implementation Checklist
+
+Before finishing any change to a Neon/Supabase + Vercel app, verify:
 1. Does this add a DB call on a public page render, middleware hot path, or health ping?
 2. Does this shorten an ISR/`unstable_cache` TTL or broaden a `revalidateTag`/`revalidatePath`?
 3. Are draft/non-published mutations and unrelated hubs excluded from public cache invalidation, with trailing slashes matching `next.config`?
