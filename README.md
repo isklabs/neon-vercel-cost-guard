@@ -1,4 +1,4 @@
-# neon-vercel-cost-guard
+# Neon + Vercel Cost Guard
 
 > **Preventive AI agent skill & production engineering playbook** to stop Neon Postgres quota exhaustion (`SQLSTATE 53000` / `HTTP 402`) and runaway Vercel billing (Fluid CPU, ISR Writes, Fast Origin Transfer, Build CPU, Function Storage, Observability Events) **before** code hits production.
 
