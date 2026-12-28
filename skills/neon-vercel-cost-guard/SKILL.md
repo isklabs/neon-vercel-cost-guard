@@ -6,6 +6,11 @@ description: >-
   CPU/Memory, Observability Events) when designing or editing Next.js App Router
   apps using Neon and Vercel. Use before implementing middleware, caching/ISR,
   cron jobs, analytics beacons, media proxies, telemetry, or database queries.
+license: MIT
+metadata:
+  author: ISKLabs
+  version: "1.0.0"
+  repository: https://github.com/isklabs/neon-vercel-cost-guard
 ---
 
 # Neon + Vercel Cost Guard
