@@ -23,6 +23,7 @@ Apply these rules **before** writing code that touches serverless Postgres (Neon
 - **Health checks must be DB-free:** Expose `/api/health/ping` returning `{ ok: true }` with `Cache-Control: no-store` and zero DB imports. Exclude it from middleware `matcher` and return early in middleware before any blocklist/redirect DB call.
 - **No cold-start DB queries in middleware on hot paths:**
   - Never call Neon inside middleware for static assets, images, health pings, `/api/*`, or root `/`.
+  - Any DB-backed status/degraded-mode probe called by middleware or `proxy.ts` — **even if restricted to crawler User-Agents** (e.g., `/api/catalog-status`) — must use a healthy TTL `>= 10m` (`s-maxage=600` + matching in-memory `PROBE_CACHE_MS`), never `60s`. Neon scale-to-zero needs 5 minutes of idle time, so a 60s probe hit by bots keeps compute awake 24/7 with zero human traffic.
   - Use long in-memory TTLs (`>= 60m` active, `6h-12h` empty/redirect maps) and a 5-minute error backoff so HTTP `402` / `53000` quota errors fail open without hammering Neon.
   - Prefer Vercel Edge WAF / Bot Protection over running bot/hotlink checks in `runtime: "nodejs"` middleware.
 - **Protect read paths with a shared quota circuit breaker:**
@@ -30,7 +31,7 @@ Apply these rules **before** writing code that touches serverless Postgres (Neon
   - Short-circuit `dbRetry` helpers immediately on quota errors (`53000`/`402`) — retrying after 50–150 ms only doubles failed DB hits and log noise.
   - Keep the DB liveness probe (`/api/health`) **outside** the quota circuit breaker so uptime monitors detect recovery immediately.
   - In fallback handlers, never let a bare `catch {}` around a primary query fire a second doomed DB query without checking `isNeonQuotaError(err)` first.
-- **Consolidate Vercel Crons onto shared wake windows:** Avoid `*/15 * * * *`, `0 * * * *`, or staggered hourly jobs (`01:00`, `02:00`, `03:00`). Group recurring crons onto shared UTC windows (e.g., `0 */4 * * *` or daily `0 4 * * *`) so Neon wakes only a few times per day instead of 24–96×/day.
+- **Consolidate Vercel Crons onto shared wake windows:** Avoid `*/15 * * * *`, `0 * * * *`, or staggered hourly jobs (`01:00`, `02:00`, `03:00`). Group recurring crons onto shared UTC windows (e.g., `0 */4 * * *` or daily `0 4 * * *`) so Neon wakes only a few times per day instead of 24–96×/day. On **pre-traffic / zero-order sites** on Neon free tier, keep **all** crons on a single daily window (`0 4 * * *`) rather than `0 */4 * * *` (6 wakes/day × 5m scale-to-zero tail = ~15 CU-hours/month idle overhead before a single customer arrives); raise transactional crons back to `*/4` only once ads or orders start.
 - **Protect write beacons from bots and instant bounces:**
   - Client view/analytics beacons must skip `doNotTrack`, `globalPrivacyControl`, `navigator.webdriver === true`, and hidden tabs; wait for visible dwell (`>= 3s`) before sending.
   - Server handlers must ignore bots, empty UAs, and `sec-fetch-site: cross-site`, and fail silently with backoff on Neon quota/connection errors.
