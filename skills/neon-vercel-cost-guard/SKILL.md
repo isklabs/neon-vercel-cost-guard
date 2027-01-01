@@ -42,6 +42,7 @@ Apply these rules **before** writing code that touches serverless Postgres (Neon
   - On Vercel Fluid Compute + Neon Scale-to-Zero, keep Prisma `pg` pools lean (e.g., `max: 5`, `idleTimeoutMillis: 10_000`) so idle sockets release promptly, and use `sslmode=verify-full` to avoid `pg-connection-string` v3 warnings.
   - Keep Vercel function `regions` aligned with the Neon project region (e.g., `sin1` ↔ `aws-ap-southeast-1`, `iad1` ↔ `aws-us-east-1`).
   - Delete stale Neon preview branches after PRs merge.
+  - **Isolate or monitor shared free-plan orgs:** Multiple Neon projects inside one free-plan org share the same monthly CU-hour and transfer quota — one noisy sibling app keeping compute awake can lock out every other project in the org.
 
 ## 2. Cut Vercel ISR, Cache & Compute Bills
 
